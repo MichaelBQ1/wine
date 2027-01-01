@@ -41,6 +41,7 @@ const INITIAL_STATE: AppState = {
   riddlingProgress: 0,
   isFrozen: false,
   isDisgorged: false,
+  isTirageBottled: false,
   isBottled: false,
   isHermetic: true,
   qualityLogs: [],
@@ -187,7 +188,7 @@ const App: React.FC = () => {
       [Step.PREPARATION]: state.isWashed && state.isCrushed && state.isYeastAdded,
       [Step.FERMENTATION]: state.fermentationStatus === 'done',
       [Step.FILTRATION]: state.isPressed && state.isFiltered,
-      [Step.TIRAGE]: state.isBottled,
+      [Step.TIRAGE]: state.isTirageBottled,
       [Step.RIDDLING]: state.riddlingProgress >= 100,
       [Step.FREEZING]: state.isFrozen,
       [Step.DISGORGEMENT]: state.isDisgorged,
@@ -629,20 +630,20 @@ const App: React.FC = () => {
             {state.currentStep === Step.FILTRATION && renderFiltration()}
             {state.currentStep === Step.TIRAGE && (
                <div className="w-full max-w-xl flex flex-col items-center gap-12 animate-in fade-in">
-                  <button onClick={() => updateState({ isBottled: true })} disabled={state.isBottled} className={`w-full py-6 rounded-[40px] font-black text-2xl shadow-xl transition-all ${state.isBottled ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
-                    {state.isBottled ? 'ТИРАЖ ВЫПОЛНЕН ✓' : 'РАЗЛИТЬ ТИРАЖНУЮ СМЕСЬ'}
+                  <button onClick={() => updateState({ isTirageBottled: true })} disabled={state.isTirageBottled} className={`w-full py-6 rounded-[40px] font-black text-2xl shadow-xl transition-all ${state.isTirageBottled ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
+                    {state.isTirageBottled ? 'ТИРАЖ ВЫПОЛНЕН ✓' : 'РАЗЛИТЬ ТИРАЖНУЮ СМЕСЬ'}
                   </button>
                   <div className="flex gap-6 items-end h-80">
                      {[...Array(3)].map((_, i) => (
                         <div key={i} className="relative w-20 h-72 bg-stone-50 border-2 border-stone-200 rounded-t-[45px] rounded-b-xl shadow-xl overflow-hidden flex flex-col justify-end">
-                           <div className={`w-full transition-all duration-[2000ms] ${state.isBottled ? 'h-[85%] bg-rose-900/90' : 'h-0'}`}>
+                           <div className={`w-full transition-all duration-[2000ms] ${state.isTirageBottled ? 'h-[85%] bg-rose-900/90' : 'h-0'}`}>
                               <div className="bubble w-1.5 h-1.5 bg-white/20" style={{ left: '40%', bottom: '20px' }}></div>
                            </div>
-                           {state.isBottled && <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-stone-700 rounded-t-sm"></div>}
+                           {state.isTirageBottled && <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-stone-700 rounded-t-sm"></div>}
                         </div>
                      ))}
                   </div>
-                  {state.isBottled && <button onClick={nextStep} className="bg-amber-600 text-white px-20 py-6 rounded-full font-black text-3xl shadow-2xl animate-bounce">К РЕМЮАЖУ →</button>}
+                  {state.isTirageBottled && <button onClick={nextStep} className="bg-amber-600 text-white px-20 py-6 rounded-full font-black text-3xl shadow-2xl animate-bounce">К РЕМЮАЖУ →</button>}
                   {renderAdvice()}
                </div>
             )}
