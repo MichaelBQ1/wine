@@ -21,6 +21,9 @@ const ADVICE_MAP: Record<Step, string> = {
 const INITIAL_STATE: AppState = {
   currentStep: Step.MODE_SELECTION,
   wineMode: null,
+  grapeSugar: 22,
+  grapeAcidity: 7,
+  grapeHealth: 90,
   isWashed: false,
   isWashing: false,
   isCrushed: false,
@@ -158,8 +161,9 @@ const App: React.FC = () => {
     timerRef.current = setInterval(() => {
       setState(prev => {
         if (prev.fermentationStatus !== 'active') return prev;
-        const speed = prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25 ? 2 : 1;
-        const newProgress = Math.min(100, prev.fermentationProgress + speed);
+        const temperatureFactor = prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25 ? 2 : prev.fermentationTemp < 18 || prev.fermentationTemp > 28 ? 0.75 : 1.25;
+        const sugarFactor = prev.grapeSugar >= 20 && prev.grapeSugar <= 24 ? 1 : 0.8;
+        const newProgress = Math.min(100, prev.fermentationProgress + temperatureFactor * sugarFactor);
         return {
           ...prev,
           fermentationProgress: newProgress,
@@ -182,7 +186,10 @@ const App: React.FC = () => {
       const cur = state.currentStep;
       if (cur === Step.PREPARATION) {
         if (!state.isWashed) addLog("Сырье не мыто: привкус пыли и риск заражения", 20);
-        if (state.crushGranularity > 80) addLog("Сильное дробление: горечь косточки во вкусе", 15);
+        if (state.crushGranularity < 30) addLog("Слишком малый зазор вальцов: риск чрезмерного дробления", 10);
+        if (state.grapeHealth < 70) addLog("В партии много повреждённых ягод: повышен риск дефектов сырья", 15);
+        if (state.grapeSugar < 19 || state.grapeSugar > 25) addLog("Сахаристость партии выходит за условный диапазон модели", 8);
+        if (state.grapeAcidity < 5 || state.grapeAcidity > 9) addLog("Кислотность партии выходит за условный диапазон модели", 8);
         if (!state.isYeastAdded) addLog("Брожение на 'дикарях': нечистый аромат", 25);
       }
       if (cur === Step.FERMENTATION) {
@@ -249,6 +256,23 @@ const App: React.FC = () => {
         <button onClick={handleCrush} disabled={!state.isWashed || isCrushing || state.isCrushed} className={`px-8 py-4 rounded-3xl font-black shadow-xl transition-all ${state.isCrushed ? 'bg-rose-950 text-white' : 'bg-stone-900 text-white hover:bg-stone-800'}`}>
           {state.isCrushed ? 'ДРОБИЛКА: ГОТОВО' : 'ЗАПУСТИТЬ ДРОБИЛКУ'}
         </button>
+      </div>
+
+      <div className="w-full bg-white p-8 rounded-[40px] shadow-sm border space-y-5">
+        <h3 className="text-sm font-black uppercase text-stone-800">Параметры партии винограда</h3>
+        <p className="text-xs text-stone-500">Учебные условные показатели. Настройте их до начала обработки.</p>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-sugar">Сахаристость</label><span>{state.grapeSugar} °Brix</span></div>
+          <input id="grape-sugar" type="range" min="16" max="28" value={state.grapeSugar} onChange={(e) => updateState({ grapeSugar: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-acidity">Титруемая кислотность</label><span>{state.grapeAcidity} г/л</span></div>
+          <input id="grape-acidity" type="range" min="3" max="11" value={state.grapeAcidity} onChange={(e) => updateState({ grapeAcidity: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-health">Состояние ягод</label><span>{state.grapeHealth}%</span></div>
+          <input id="grape-health" type="range" min="40" max="100" value={state.grapeHealth} onChange={(e) => updateState({ grapeHealth: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
       </div>
 
       <div className="flex flex-col items-center relative">
