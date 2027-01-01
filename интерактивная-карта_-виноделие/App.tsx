@@ -7,8 +7,8 @@ import { GrapeIcon, InfoIcon, BookOpenIcon, XIcon, StarIcon, CheckIcon } from '.
 const ADVICE_MAP: Record<Step, string> = {
   [Step.MODE_SELECTION]: "Обычное вино ценится за выдержку в дубе, игристое — за мастерство управления давлением и осадком.",
   [Step.PREPARATION]: "Мойка удаляет полевую пыль. Дробилка должна разрушить ягоду, но не раздавить косточку, иначе вино будет горьким.",
-  [Step.FERMENTATION]: "Температура выше 28°C убивает ароматику. Если брожение слишком бурное, охладите резервуар.",
-  [Step.FILTRATION]: "Вино подается в резервуар сверху через фильтр-картон. Это насыщает его кислородом и удаляет муть.",
+  [Step.FERMENTATION]: "Слишком высокая температура может ухудшить ароматический профиль. Контролируйте температуру брожения.",
+  [Step.FILTRATION]: "Фильтрация снижает количество взвешенных частиц. Важно контролировать контакт вина с кислородом.",
   [Step.TIRAGE]: "Для игристого используем бутылки с толстым стеклом. Вторичное брожение создаст давление 6 бар.",
   [Step.RIDDLING]: "Осадок должен сползти на пробку. Ежедневный поворот и наклон — ключ к прозрачности.",
   [Step.FREEZING]: "Заморозка горлышка фиксирует осадок в ледяной пробке. Это необходимо для чистого дегоржажа.",
@@ -186,7 +186,8 @@ const App: React.FC = () => {
         if (!state.isYeastAdded) addLog("Брожение на 'дикарях': нечистый аромат", 25);
       }
       if (cur === Step.FERMENTATION) {
-        if (state.fermentationTemp > 28) addLog("Температурный стресс: потеря ароматики", 15);
+        if (state.fermentationTemp > 28) addLog("Повышенная температура: возможное ухудшение ароматики", 15);
+        if (state.fermentationTemp < 18) addLog("Низкая температура: брожение может идти медленнее", 5);
         if (state.fermentationStatus === 'spoiled') addLog("Уксусное скисание: продукт испорчен", 60);
       }
       if (cur === Step.FREEZING && !state.isFrozen) addLog("Дегоржаж без заморозки: огромные потери и муть", 40);
@@ -565,6 +566,15 @@ const App: React.FC = () => {
                 <button onClick={() => updateState({ isFermenting: true })} disabled={state.isFermenting} className={`w-full py-6 rounded-3xl font-black text-xl shadow-lg mb-8 transition-all ${state.isFermenting ? 'bg-green-100 text-green-700' : 'bg-stone-900 text-white'}`}>
                   {state.isFermenting ? (state.fermentationStatus === 'done' ? 'БРОЖЕНИЕ ЗАВЕРШЕНО' : 'АКТИВНОЕ БРОЖЕНИЕ...') : 'СТАРТ ФЕРМЕНТАЦИИ'}
                 </button>
+                <div className="mb-8 rounded-3xl bg-white p-6 border border-stone-200 shadow-sm">
+                  <div className="flex justify-between items-center mb-3">
+                    <label htmlFor="fermentation-temperature" className="text-xs font-black uppercase text-stone-500">Температура брожения</label>
+                    <span className="text-xl font-black text-stone-900">{state.fermentationTemp}°C</span>
+                  </div>
+                  <input id="fermentation-temperature" type="range" min="15" max="32" step="1" value={state.fermentationTemp} disabled={state.isFermenting} onChange={(e) => updateState({ fermentationTemp: Number(e.target.value) })} className="w-full accent-rose-900 disabled:opacity-50" />
+                  <div className="flex justify-between text-[10px] text-stone-400 font-bold mt-2"><span>15°C</span><span>32°C</span></div>
+                  <p className="text-xs text-stone-500 mt-3">Настройте температуру до запуска. В модели она влияет на скорость брожения и оценку качества.</p>
+                </div>
                 <div className="w-full bg-stone-200 h-8 rounded-full overflow-hidden mb-12 shadow-inner border-2 border-stone-100">
                     <div className={`h-full transition-all duration-500 ${state.fermentationStatus === 'spoiled' ? 'bg-red-700' : 'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
                 </div>
