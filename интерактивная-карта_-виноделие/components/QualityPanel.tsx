@@ -48,6 +48,14 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
           </div>
         </div>
 
+        <div className="p-5 bg-amber-50/70 rounded-2xl border border-amber-100 space-y-3">
+          <div className="text-[11px] text-stone-500 uppercase font-black">ПАРАМЕТРЫ ПАРТИИ</div>
+          <div className="flex justify-between text-sm"><span className="text-stone-500">Сахаристость</span><strong>{state.grapeSugar} °Brix</strong></div>
+          <div className="flex justify-between text-sm"><span className="text-stone-500">Кислотность</span><strong>{state.grapeAcidity} г/л</strong></div>
+          <div className="flex justify-between text-sm"><span className="text-stone-500">Состояние ягод</span><strong>{state.grapeHealth}%</strong></div>
+          <p className="text-[10px] text-stone-400">Условные входные данные учебной модели</p>
+        </div>
+
         <div>
           <div className="flex items-center justify-between text-[11px] text-stone-400 uppercase font-black mb-3"><span>СТАТУС ТАРЫ</span><CheckIcon className="w-5 h-5" /></div>
           <div className={`text-xl font-black uppercase ${state.isHermetic ? 'text-green-600' : 'text-rose-600 animate-pulse'}`}>
