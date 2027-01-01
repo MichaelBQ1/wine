@@ -15,7 +15,7 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
     if (state.wineMode === WineMode.SPARKLING) {
         if (state.isDisgorged) return "Букет высокого класса: цветочные ноты, бриошь, тонкий перляж.";
         if (state.isFrozen) return "Стабилизированная база, готовность к очистке от осадка.";
-        if (state.isBottled) return "Тона вторичного брожения, нарастающее давление CO2.";
+        if (state.isTirageBottled) return "Тиражная смесь внесена; начинается вторичное брожение в бутылке.";
     }
     if (state.fermentationTemp > 28) return "Повышенная температура: модель отмечает риск потери части летучих ароматических веществ.";
     if (state.isFiltered && state.agingWeeks >= 4) return "Благородный профиль: ваниль, шоколад, мягкие танины дуба.";
