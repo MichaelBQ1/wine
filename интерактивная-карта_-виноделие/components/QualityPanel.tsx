@@ -18,7 +18,7 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
   const getTasteAroma = () => {
     if (state.currentStep === Step.PREPARATION) return state.isCrushed ? "Аромат свежераздавленных ягод, косточки." : "Сырье еще не обработано.";
     if (state.wineMode === WineMode.SPARKLING) {
-        if (state.isDisgorged) return "Букет высокого класса: цветочные ноты, бриошь, тонкий перляж.";
+        if (state.isDisgorged) return "Осадок удалён; вино готово к финальной укупорке. Качество букета определяется параметрами партии и итоговым аудитом.";
         if (state.isFrozen) return "Стабилизированная база, готовность к очистке от осадка.";
         if (state.isTirageBottled) return "Тиражная смесь внесена; начинается вторичное брожение в бутылке.";
     }
