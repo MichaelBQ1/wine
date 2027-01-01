@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Step, AppState, WineMode } from './types';
 import QualityPanel from './components/QualityPanel';
 import { GrapeIcon, InfoIcon, BookOpenIcon, XIcon, StarIcon, CheckIcon } from './components/Icons';
+import { getPotentialAlcohol, getAcidityProfile, getTemperatureProfile, getFermentationRate } from './simulation';
 
 const ADVICE_MAP: Record<Step, string> = {
   [Step.MODE_SELECTION]: "Обычное вино ценится за выдержку в дубе, игристое — за мастерство управления давлением и осадком.",
@@ -54,11 +55,14 @@ const evaluateQuality = (state: AppState) => {
   if (!state.isWashed) issues.push({ message: "Сырьё не промыто: повышен риск загрязнения партии.", penalty: 20 });
   if (state.crushGranularity < 30) issues.push({ message: "Слишком малый зазор вальцов: возможное чрезмерное дробление и извлечение горьких веществ.", penalty: 10 });
   if (state.grapeHealth < 70) issues.push({ message: "В партии много повреждённых ягод: повышен риск дефектов сырья.", penalty: 15 });
-  if (state.grapeSugar < 19 || state.grapeSugar > 25) issues.push({ message: "Сахаристость выходит за условный диапазон учебной модели.", penalty: 8 });
-  if (state.grapeAcidity < 5 || state.grapeAcidity > 9) issues.push({ message: "Кислотность выходит за условный диапазон учебной модели.", penalty: 8 });
+  const potentialAlcohol = getPotentialAlcohol(state.grapeSugar);
+  const acidityProfile = getAcidityProfile(state.grapeAcidity);
+  if (state.grapeSugar < 19 || state.grapeSugar > 25) issues.push({ message: `Сахаристость даёт ориентировочную потенциальную крепость около ${potentialAlcohol.toFixed(1)}% об., вне целевого диапазона учебной модели.`, penalty: 8 });
+  if (acidityProfile.status !== 'balanced') issues.push({ message: `Кислотность ${acidityProfile.description.toLowerCase()}: это может нарушить вкусовой баланс.`, penalty: 8 });
   if (!state.isYeastAdded) issues.push({ message: "Культурные дрожжи не внесены: результат брожения менее предсказуем.", penalty: 25 });
-  if (state.fermentationTemp > 28) issues.push({ message: "Повышенная температура брожения: возможна потеря части летучих ароматических веществ.", penalty: 15 });
-  if (state.fermentationTemp < 18) issues.push({ message: "Низкая температура брожения: процесс может идти медленнее.", penalty: 5 });
+  const temperatureProfile = getTemperatureProfile(state.fermentationTemp);
+  if (temperatureProfile.status === 'hot') issues.push({ message: "Высокая температура в учебной модели повышает риск потери части летучих ароматических веществ.", penalty: 15 });
+  if (temperatureProfile.status === 'cold') issues.push({ message: "Низкая температура в учебной модели заметно замедляет брожение.", penalty: 5 });
   if (!state.isFiltered) issues.push({ message: "Фильтрация не завершена: в продукте может остаться больше взвешенных частиц.", penalty: 10 });
 
   if (state.wineMode === WineMode.STILL && state.agingWeeks < 2) {
@@ -188,9 +192,8 @@ const App: React.FC = () => {
     timerRef.current = setInterval(() => {
       setState(prev => {
         if (prev.fermentationStatus !== 'active') return prev;
-        const temperatureFactor = prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25 ? 2 : prev.fermentationTemp < 18 || prev.fermentationTemp > 28 ? 0.75 : 1.25;
-        const sugarFactor = prev.grapeSugar >= 20 && prev.grapeSugar <= 24 ? 1 : 0.8;
-        const newProgress = Math.min(100, prev.fermentationProgress + temperatureFactor * sugarFactor);
+        const fermentationRate = getFermentationRate(prev.fermentationTemp, prev.grapeSugar);
+        const newProgress = Math.min(100, prev.fermentationProgress + fermentationRate);
         return {
           ...prev,
           fermentationProgress: newProgress,
@@ -628,7 +631,7 @@ const App: React.FC = () => {
                   </div>
                   <input id="fermentation-temperature" type="range" min="15" max="32" step="1" value={state.fermentationTemp} disabled={state.isFermenting} onChange={(e) => updateState({ fermentationTemp: Number(e.target.value) })} className="w-full accent-rose-900 disabled:opacity-50" />
                   <div className="flex justify-between text-[10px] text-stone-400 font-bold mt-2"><span>15°C</span><span>32°C</span></div>
-                  <p className="text-xs text-stone-500 mt-3">Настройте температуру до запуска. В модели она влияет на скорость брожения и оценку качества.</p>
+                  <p className="text-xs text-stone-500 mt-3">Настройте температуру до запуска. В учебной модели она меняет условную скорость брожения и ароматический профиль.</p>
                 </div>
                 <div className="w-full bg-stone-200 h-8 rounded-full overflow-hidden mb-12 shadow-inner border-2 border-stone-100">
                     <div className={`h-full transition-all duration-500 ${'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
