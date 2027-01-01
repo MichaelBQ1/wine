@@ -1,5 +1,5 @@
 import type { AppState } from './types';
-import { getPotentialAlcohol, getAcidityProfile, getTemperatureProfile } from './simulation';
+import { getPotentialAlcohol, getAcidityProfile, getTemperatureProfile } from './simulation.ts';
 
 export const evaluateQuality = (state: AppState) => {
   const issues: { message: string; penalty: number }[] = [];
