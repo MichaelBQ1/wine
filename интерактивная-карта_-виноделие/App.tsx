@@ -263,15 +263,15 @@ const App: React.FC = () => {
         <p className="text-xs text-stone-500">Учебные условные показатели. Настройте их до начала обработки.</p>
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-sugar">Сахаристость</label><span>{state.grapeSugar} °Brix</span></div>
-          <input id="grape-sugar" type="range" min="16" max="28" value={state.grapeSugar} onChange={(e) => updateState({ grapeSugar: Number(e.target.value) })} className="w-full accent-rose-900" />
+          <input id="grape-sugar" type="range" disabled={state.isCrushed} min="16" max="28" value={state.grapeSugar} onChange={(e) => updateState({ grapeSugar: Number(e.target.value) })} className="w-full accent-rose-900" />
         </div>
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-acidity">Титруемая кислотность</label><span>{state.grapeAcidity} г/л</span></div>
-          <input id="grape-acidity" type="range" min="3" max="11" value={state.grapeAcidity} onChange={(e) => updateState({ grapeAcidity: Number(e.target.value) })} className="w-full accent-rose-900" />
+          <input id="grape-acidity" type="range" disabled={state.isCrushed} min="3" max="11" value={state.grapeAcidity} onChange={(e) => updateState({ grapeAcidity: Number(e.target.value) })} className="w-full accent-rose-900" />
         </div>
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-health">Состояние ягод</label><span>{state.grapeHealth}%</span></div>
-          <input id="grape-health" type="range" min="40" max="100" value={state.grapeHealth} onChange={(e) => updateState({ grapeHealth: Number(e.target.value) })} className="w-full accent-rose-900" />
+          <input id="grape-health" type="range" disabled={state.isCrushed} min="40" max="100" value={state.grapeHealth} onChange={(e) => updateState({ grapeHealth: Number(e.target.value) })} className="w-full accent-rose-900" />
         </div>
       </div>
 
