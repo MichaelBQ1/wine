@@ -1,6 +1,6 @@
 // Simplified educational relationships. These estimates are not production measurements or regulations.
 export type AcidityStatus = 'low' | 'balanced' | 'high';
-export type TemperatureStatus = 'cold' | 'moderate' | 'warm' | 'hot';
+export type TemperatureStatus = 'cold' | 'moderate' | 'optimal' | 'warm' | 'hot';
 
 export const getPotentialAlcohol = (brix: number): number => brix * 0.55;
 
@@ -11,10 +11,11 @@ export const getAcidityProfile = (acidity: number): { status: AcidityStatus; des
 };
 
 export const getTemperatureProfile = (temperature: number): { status: TemperatureStatus; description: string } => {
-  if (temperature < 18) return { status: 'cold', description: 'медленный ход брожения' };
-  if (temperature <= 22) return { status: 'moderate', description: 'более сдержанный ароматический профиль' };
-  if (temperature <= 28) return { status: 'warm', description: 'более интенсивный ход процесса' };
-  return { status: 'hot', description: 'повышенный риск потери летучих ароматических веществ' };
+  if (temperature < 18) return { status: 'cold', description: 'замедленный темп брожения в учебной модели' };
+  if (temperature < 20) return { status: 'moderate', description: 'умеренный темп брожения в учебной модели' };
+  if (temperature <= 25) return { status: 'optimal', description: 'наибольшая скорость брожения в учебной модели' };
+  if (temperature <= 28) return { status: 'warm', description: 'темп ниже условного максимума при повышенной температуре' };
+  return { status: 'hot', description: 'замедленный темп и повышенный риск потери летучих ароматических веществ' };
 };
 
 export const getFermentationRate = (temperature: number, brix: number): number => {
