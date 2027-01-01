@@ -36,7 +36,6 @@ export interface AppState {
   isFermenting: boolean;
   fermentationTemp: number;
   fermentationProgress: number; 
-  fermentationTime: number;
   fermentationStatus: 'active' | 'done';
   // Step 3
   isPressed: boolean;
