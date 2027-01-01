@@ -14,7 +14,7 @@ const goodState = (mode: 'STILL' | 'SPARKLING' = 'STILL'): AppState => ({
 } as unknown as AppState);
 
 test('potential alcohol uses the documented educational approximation', () => {
-  assert.equal(getPotentialAlcohol(22), 12.1);
+  assert.ok(Math.abs(getPotentialAlcohol(22) - 12.1) < 1e-9);
 });
 
 test('acidity profile classifies values around the balanced range', () => {
