@@ -17,10 +17,10 @@ export const evaluateQuality = (state: AppState) => {
   if (temperatureProfile.status === 'cold') issues.push({ message: "Низкая температура в учебной модели заметно замедляет брожение.", penalty: 5 });
   if (!state.isFiltered) issues.push({ message: "Фильтрация не завершена: в продукте может остаться больше взвешенных частиц.", penalty: 10 });
 
-  if (state.wineMode === WineMode.STILL && state.agingWeeks < 2) {
+  if (String(state.wineMode) === 'STILL' && state.agingWeeks < 2) {
     issues.push({ message: "Короткая выдержка в учебной модели: профиль может быть менее сформированным.", penalty: 5 });
   }
-  if (state.wineMode === WineMode.SPARKLING) {
+  if (String(state.wineMode) === 'SPARKLING') {
     if (!state.isTirageBottled) issues.push({ message: "Тиражная смесь не подготовлена.", penalty: 20 });
     if (state.riddlingProgress < 100) issues.push({ message: "Ремюаж завершён не полностью: осадок может остаться в бутылке.", penalty: 15 });
     if (!state.isFrozen) issues.push({ message: "Горлышко не заморожено перед дегоржажем: повышается риск потери вина и попадания осадка.", penalty: 15 });
