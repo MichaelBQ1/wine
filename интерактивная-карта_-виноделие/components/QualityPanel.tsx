@@ -64,8 +64,8 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
 
         <div>
           <div className="flex items-center justify-between text-[11px] text-stone-400 uppercase font-black mb-3"><span>СТАТУС ТАРЫ</span><CheckIcon className="w-5 h-5" /></div>
-          <div className={`text-xl font-black uppercase ${state.isHermetic ? 'text-green-600' : 'text-rose-600 animate-pulse'}`}>
-            {state.isHermetic ? 'ГЕРМЕТИЧНО' : 'РИСК ОКИСЛЕНИЯ'}
+          <div className={`text-xl font-black uppercase ${!state.isBottled ? 'text-stone-400' : state.isHermetic ? 'text-green-600' : 'text-rose-600 animate-pulse'}`}>
+            {!state.isBottled ? 'НЕ УКУПОРЕНО' : state.isHermetic ? 'ГЕРМЕТИЧНО' : 'РИСК ОКИСЛЕНИЯ'}
           </div>
         </div>
 
