@@ -39,6 +39,7 @@ export interface AppState {
   fermentationStatus: 'active' | 'done';
   // Step 3
   isPressed: boolean;
+  isPressing: boolean;
   isFiltered: boolean;
   isCleaning: boolean;
   // Step 4+
