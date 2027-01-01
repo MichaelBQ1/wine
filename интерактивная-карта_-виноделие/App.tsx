@@ -51,6 +51,25 @@ const App: React.FC = () => {
   const [fillLevel, setFillLevel] = useState(0);
   const [isCrushing, setIsCrushing] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pressingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutRefs = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const scheduleTimeout = (callback: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+      timeoutRefs.current = timeoutRefs.current.filter(item => item !== timer);
+      callback();
+    }, delay);
+    timeoutRefs.current.push(timer);
+  };
+
+  const clearPendingTimers = () => {
+    timeoutRefs.current.forEach(clearTimeout);
+    timeoutRefs.current = [];
+    if (pressingTimerRef.current) clearInterval(pressingTimerRef.current);
+    pressingTimerRef.current = null;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
 
   const getStepList = () => {
     const base = [
@@ -83,6 +102,7 @@ const App: React.FC = () => {
   };
 
   const handleRestart = () => {
+    clearPendingTimers();
     setState(INITIAL_STATE);
     setShowAdvice(false);
     setFillLevel(0);
@@ -91,29 +111,33 @@ const App: React.FC = () => {
 
   const handleWash = () => {
     updateState({ isWashing: true });
-    setTimeout(() => updateState({ isWashing: false, isWashed: true }), 2000);
+    scheduleTimeout(() => updateState({ isWashing: false, isWashed: true }), 2000);
   };
 
   const handleCrush = () => {
     if (!state.isWashed) return;
     setIsCrushing(true);
     updateState({ isCrushed: true });
-    setTimeout(() => setIsCrushing(false), 2500);
+    scheduleTimeout(() => setIsCrushing(false), 2500);
   };
 
   const handlePressing = () => {
     updateState({ isPressed: true });
     let level = 0;
-    const interval = setInterval(() => {
+    if (pressingTimerRef.current) clearInterval(pressingTimerRef.current);
+    pressingTimerRef.current = setInterval(() => {
       level += 2;
-      setFillLevel(level);
-      if (level >= 80) clearInterval(interval);
+      setFillLevel(Math.min(80, level));
+      if (level >= 80 && pressingTimerRef.current) {
+        clearInterval(pressingTimerRef.current);
+        pressingTimerRef.current = null;
+      }
     }, 40);
   };
 
   const handleFiltration = () => {
     updateState({ isCleaning: true });
-    setTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
+    scheduleTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
   };
 
   const addLog = (message: string, scorePenalty: number = 0) => {
@@ -125,22 +149,32 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (state.isFermenting && state.fermentationStatus === 'active') {
-      timerRef.current = setInterval(() => {
-        setState(prev => {
-          let speed = 1.0;
-          if (prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25) speed = 2.0;
-          if (prev.fermentationTemp > 28) speed = 4.0;
-          const newProgress = prev.fermentationProgress + speed;
-          let newStatus = prev.fermentationStatus;
-          if (newProgress >= 140) newStatus = 'spoiled';
-          else if (newProgress >= 100) newStatus = 'done';
-          return { ...prev, fermentationProgress: newProgress, fermentationStatus: newStatus };
-        });
-      }, 500);
-    } else if (timerRef.current) clearInterval(timerRef.current);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [state.isFermenting]);
+    if (!state.isFermenting || state.fermentationStatus !== 'active') {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+      return;
+    }
+
+    timerRef.current = setInterval(() => {
+      setState(prev => {
+        if (prev.fermentationStatus !== 'active') return prev;
+        const speed = prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25 ? 2 : 1;
+        const newProgress = Math.min(100, prev.fermentationProgress + speed);
+        return {
+          ...prev,
+          fermentationProgress: newProgress,
+          fermentationStatus: newProgress >= 100 ? 'done' : 'active'
+        };
+      });
+    }, 500);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+    };
+  }, [state.isFermenting, state.fermentationStatus]);
+
+  useEffect(() => () => clearPendingTimers(), []);
 
   const nextStep = () => {
     const currentIndex = steps.findIndex(s => s.id === state.currentStep);
@@ -509,10 +543,10 @@ const App: React.FC = () => {
           <nav className="hidden xl:flex items-center gap-2 bg-stone-50 p-2 rounded-[32px] border border-stone-200 overflow-x-auto max-w-[50%]">
             {steps.map((s, idx) => (
               <React.Fragment key={s.id}>
-                <div onClick={() => (s.id !== Step.RESULTS && state.wineMode) && updateState({ currentStep: s.id })} className={`flex flex-col items-center px-5 py-3 rounded-2xl cursor-pointer ${state.currentStep === s.id ? 'bg-white shadow-md' : 'opacity-40 hover:opacity-100'}`}>
+                <button type="button" disabled={idx > steps.findIndex(item => item.id === state.currentStep) || s.id === Step.RESULTS} onClick={() => updateState({ currentStep: s.id })} className={`flex flex-col items-center px-5 py-3 rounded-2xl disabled:cursor-not-allowed ${state.currentStep === s.id ? 'bg-white shadow-md' : 'opacity-40 hover:opacity-100'}`}>
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black ${state.currentStep === s.id ? 'bg-rose-950 text-white' : 'bg-stone-200 text-stone-500'}`}>{idx + 1}</div>
                   <span className={`text-[10px] mt-2 font-black uppercase ${state.currentStep === s.id ? 'text-stone-900' : 'text-stone-400'}`}>{s.label}</span>
-                </div>
+                </button>
                 {idx < steps.length - 1 && <div className="w-4 h-[2px] bg-stone-200 mx-1" />}
               </React.Fragment>
             ))}
