@@ -456,7 +456,7 @@ const App: React.FC = () => {
       </div>
       <div className="flex items-center justify-between w-full bg-white p-8 rounded-[40px] border-2 shadow-xl">
         <span className="font-black text-stone-900 uppercase tracking-tight text-xl">ГЕРМЕТИЧНОСТЬ</span>
-        <button onClick={()=>updateState({isHermetic:!state.isHermetic})} className={`w-24 h-12 rounded-full transition-colors relative shadow-inner ${state.isHermetic ? 'bg-stone-950' : 'bg-stone-200'}`}>
+        <button type="button" aria-label="Переключить герметичность" aria-pressed={state.isHermetic} onClick={()=>updateState({isHermetic:!state.isHermetic})} className={`w-24 h-12 rounded-full transition-colors relative shadow-inner ${state.isHermetic ? 'bg-stone-950' : 'bg-stone-200'}`}>
           <div className={`absolute top-1 w-10 h-10 rounded-full bg-white shadow-lg transition-all ${state.isHermetic ? 'left-13' : 'left-1'}`} />
         </button>
       </div>
