@@ -48,7 +48,7 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
           <div className="flex items-center justify-between text-[11px] text-stone-400 uppercase font-black mb-3"><span>ТЕРМОСТАТ</span><ThermometerIcon className="w-5 h-5" /></div>
           <div className={`text-5xl font-black tracking-tighter ${state.fermentationTemp > 30 ? 'text-red-600 animate-pulse' : 'text-stone-950'}`}>{state.fermentationTemp}°C</div>
           <div className="mt-3 p-4 bg-stone-50 rounded-2xl border text-[10px] font-black text-stone-500 uppercase leading-relaxed">
-              {temperatureProfile.status === "cold" ? "НИЗКАЯ ТЕМПЕРАТУРА: БРОЖЕНИЕ ЗАМЕДЛЕНО" : temperatureProfile.status === "hot" ? "ВЫСОКАЯ ТЕМПЕРАТУРА: РИСК ПОТЕРИ АРОМАТИКИ" : temperatureProfile.status === "warm" ? "ТЁПЛЫЙ РЕЖИМ: УСКОРЕННЫЙ ПРОЦЕСС" : "УМЕРЕННЫЙ РЕЖИМ УЧЕБНОЙ МОДЕЛИ"}
+              {temperatureProfile.status === "cold" ? "НИЗКАЯ ТЕМПЕРАТУРА: БРОЖЕНИЕ ЗАМЕДЛЕНО" : temperatureProfile.status === "hot" ? "ВЫСОКАЯ ТЕМПЕРАТУРА: РИСК ПОТЕРИ АРОМАТИКИ" : temperatureProfile.status === "warm" ? "ПОВЫШЕННАЯ ТЕМПЕРАТУРА: ТЕМП НИЖЕ УСЛОВНОГО МАКСИМУМА" : temperatureProfile.status === "optimal" ? "УСЛОВНЫЙ МАКСИМУМ СКОРОСТИ БРОЖЕНИЯ" : "УМЕРЕННЫЙ ТЕМП БРОЖЕНИЯ В УЧЕБНОЙ МОДЕЛИ"}
           </div>
         </div>
 
