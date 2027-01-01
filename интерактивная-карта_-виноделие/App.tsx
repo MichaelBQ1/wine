@@ -48,6 +48,36 @@ const INITIAL_STATE: AppState = {
   finalScore: 100,
 };
 
+const evaluateQuality = (state: AppState) => {
+  const issues: { message: string; penalty: number }[] = [];
+
+  if (!state.isWashed) issues.push({ message: "Сырьё не промыто: повышен риск загрязнения партии.", penalty: 20 });
+  if (state.crushGranularity < 30) issues.push({ message: "Слишком малый зазор вальцов: возможное чрезмерное дробление и извлечение горьких веществ.", penalty: 10 });
+  if (state.grapeHealth < 70) issues.push({ message: "В партии много повреждённых ягод: повышен риск дефектов сырья.", penalty: 15 });
+  if (state.grapeSugar < 19 || state.grapeSugar > 25) issues.push({ message: "Сахаристость выходит за условный диапазон учебной модели.", penalty: 8 });
+  if (state.grapeAcidity < 5 || state.grapeAcidity > 9) issues.push({ message: "Кислотность выходит за условный диапазон учебной модели.", penalty: 8 });
+  if (!state.isYeastAdded) issues.push({ message: "Культурные дрожжи не внесены: результат брожения менее предсказуем.", penalty: 25 });
+  if (state.fermentationTemp > 28) issues.push({ message: "Повышенная температура брожения: возможна потеря части летучих ароматических веществ.", penalty: 15 });
+  if (state.fermentationTemp < 18) issues.push({ message: "Низкая температура брожения: процесс может идти медленнее.", penalty: 5 });
+  if (!state.isFiltered) issues.push({ message: "Фильтрация не завершена: в продукте может остаться больше взвешенных частиц.", penalty: 10 });
+
+  if (state.wineMode === WineMode.STILL && state.agingWeeks < 2) {
+    issues.push({ message: "Короткая выдержка в учебной модели: профиль может быть менее сформированным.", penalty: 5 });
+  }
+  if (state.wineMode === WineMode.SPARKLING) {
+    if (!state.isTirageBottled) issues.push({ message: "Тиражная смесь не подготовлена.", penalty: 20 });
+    if (state.riddlingProgress < 100) issues.push({ message: "Ремюаж завершён не полностью: осадок может остаться в бутылке.", penalty: 15 });
+    if (!state.isFrozen) issues.push({ message: "Горлышко не заморожено перед дегоржажем: повышается риск потери вина и попадания осадка.", penalty: 15 });
+    if (!state.isDisgorged) issues.push({ message: "Дегоржаж не выполнен.", penalty: 20 });
+  }
+  if (!state.isHermetic) issues.push({ message: "Негерметичная укупорка повышает риск окисления и микробиологической порчи.", penalty: 30 });
+
+  return {
+    qualityLogs: issues.map(issue => issue.message),
+    finalScore: Math.max(0, 100 - issues.reduce((total, issue) => total + issue.penalty, 0)),
+  };
+};
+
 const App: React.FC = () => {
   const [state, setState] = useState<AppState>(INITIAL_STATE);
   const [isDictionaryOpen, setIsDictionaryOpen] = useState(false);
@@ -148,14 +178,6 @@ const App: React.FC = () => {
     scheduleTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
   };
 
-  const addLog = (message: string, scorePenalty: number = 0) => {
-    setState(prev => ({
-      ...prev,
-      qualityLogs: [...prev.qualityLogs, message],
-      finalScore: Math.max(0, prev.finalScore - scorePenalty)
-    }));
-  };
-
   useEffect(() => {
     if (!state.isFermenting || state.fermentationStatus !== 'active') {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -202,22 +224,13 @@ const App: React.FC = () => {
     };
     if (!readyToAdvance[state.currentStep]) return;
     if (currentIndex < steps.length - 1) {
-      const cur = state.currentStep;
-      if (cur === Step.PREPARATION) {
-        if (!state.isWashed) addLog("Сырье не мыто: привкус пыли и риск заражения", 20);
-        if (state.crushGranularity < 30) addLog("Слишком малый зазор вальцов: риск чрезмерного дробления", 10);
-        if (state.grapeHealth < 70) addLog("В партии много повреждённых ягод: повышен риск дефектов сырья", 15);
-        if (state.grapeSugar < 19 || state.grapeSugar > 25) addLog("Сахаристость партии выходит за условный диапазон модели", 8);
-        if (state.grapeAcidity < 5 || state.grapeAcidity > 9) addLog("Кислотность партии выходит за условный диапазон модели", 8);
-        if (!state.isYeastAdded) addLog("Брожение на 'дикарях': нечистый аромат", 25);
+      const next = steps[currentIndex + 1].id;
+      if (next === Step.RESULTS) {
+        const audit = evaluateQuality(state);
+        setState(prev => ({ ...prev, currentStep: next, ...audit }));
+      } else {
+        updateState({ currentStep: next });
       }
-      if (cur === Step.FERMENTATION) {
-        if (state.fermentationTemp > 28) addLog("Повышенная температура: возможное ухудшение ароматики", 15);
-        if (state.fermentationTemp < 18) addLog("Низкая температура: брожение может идти медленнее", 5);
-      }
-      if (cur === Step.FREEZING && !state.isFrozen) addLog("Дегоржаж без заморозки: огромные потери и муть", 40);
-      if (cur === Step.BOTTLING && !state.isHermetic) addLog("Негерметичная укупорка повышает риск окисления и микробиологической порчи", 30);
-      updateState({ currentStep: steps[currentIndex + 1].id });
       setShowAdvice(false);
       setFillLevel(0);
     }
