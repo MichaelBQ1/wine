@@ -209,7 +209,6 @@ const App: React.FC = () => {
       if (cur === Step.FERMENTATION) {
         if (state.fermentationTemp > 28) addLog("Повышенная температура: возможное ухудшение ароматики", 15);
         if (state.fermentationTemp < 18) addLog("Низкая температура: брожение может идти медленнее", 5);
-        if (state.fermentationStatus === 'spoiled') addLog("Уксусное скисание: продукт испорчен", 60);
       }
       if (cur === Step.FREEZING && !state.isFrozen) addLog("Дегоржаж без заморозки: огромные потери и муть", 40);
       if (cur === Step.BOTTLING && !state.isHermetic) addLog("Негерметичная укупорка повышает риск окисления и микробиологической порчи", 30);
@@ -614,10 +613,10 @@ const App: React.FC = () => {
                   <p className="text-xs text-stone-500 mt-3">Настройте температуру до запуска. В модели она влияет на скорость брожения и оценку качества.</p>
                 </div>
                 <div className="w-full bg-stone-200 h-8 rounded-full overflow-hidden mb-12 shadow-inner border-2 border-stone-100">
-                    <div className={`h-full transition-all duration-500 ${state.fermentationStatus === 'spoiled' ? 'bg-red-700' : 'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
+                    <div className={`h-full transition-all duration-500 ${'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
                 </div>
                 <div className="relative w-64 h-80 bg-stone-100 rounded-t-xl rounded-b-[64px] border-8 border-stone-200 overflow-hidden shadow-2xl mx-auto">
-                  <div className={`absolute bottom-0 w-[110%] -left-[5%] transition-all duration-700 liquid-wave ${state.fermentationStatus === 'spoiled' ? 'bg-stone-900' : 'bg-gradient-to-t from-rose-950 via-rose-900 to-rose-800'}`} style={{ height: `${65 + (Math.min(100, state.fermentationProgress) * 0.15)}%` }}>
+                  <div className={`absolute bottom-0 w-[110%] -left-[5%] transition-all duration-700 liquid-wave ${'bg-gradient-to-t from-rose-950 via-rose-900 to-rose-800'}`} style={{ height: `${65 + (Math.min(100, state.fermentationProgress) * 0.15)}%` }}>
                     {state.isFermenting && state.fermentationStatus === 'active' && [...Array(30)].map((_, i) => (
                       <div key={i} className="bubble" style={{ left: `${(i * 31) % 95}%`, bottom: '0px', width: `${3 + (i % 4) * 1.5}px`, height: `${3 + (i % 4) * 1.5}px`, animationDelay: `${(i % 10) * 0.3}s` }} />
                     ))}
