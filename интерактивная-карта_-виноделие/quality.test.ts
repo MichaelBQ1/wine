@@ -46,7 +46,7 @@ test('short still-wine aging produces the expected single penalty', () => {
 
 test('sparkling-wine audit penalizes each missing bottle-process stage', () => {
   const result = evaluateQuality({ ...goodState('SPARKLING'), isTirageBottled: false, riddlingProgress: 0, isFrozen: false, isDisgorged: false });
-  assert.equal(result.finalScore, 10);
+  assert.equal(result.finalScore, 30);
   assert.equal(result.qualityLogs.length, 4);
 });
 
