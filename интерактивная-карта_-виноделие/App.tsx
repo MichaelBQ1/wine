@@ -32,7 +32,6 @@ const INITIAL_STATE: AppState = {
   isFermenting: false,
   fermentationTemp: 22,
   fermentationProgress: 0,
-  fermentationTime: 0,
   fermentationStatus: 'active',
   isPressed: false,
   isFiltered: false,
