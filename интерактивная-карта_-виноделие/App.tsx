@@ -34,6 +34,7 @@ const INITIAL_STATE: AppState = {
   fermentationProgress: 0,
   fermentationStatus: 'active',
   isPressed: false,
+  isPressing: false,
   isFiltered: false,
   isCleaning: false,
   agingWeeks: 1,
@@ -87,6 +88,7 @@ const App: React.FC = () => {
         { id: Step.RIDDLING, label: 'Ремюаж' },
         { id: Step.FREEZING, label: 'Заморозка' },
         { id: Step.DISGORGEMENT, label: 'Дегоржаж' },
+        { id: Step.BOTTLING, label: 'Укупорка' },
         { id: Step.RESULTS, label: 'Итог' }
       ];
     }
@@ -125,7 +127,8 @@ const App: React.FC = () => {
   };
 
   const handlePressing = () => {
-    updateState({ isPressed: true });
+    if (state.isPressed || state.isPressing) return;
+    updateState({ isPressing: true });
     let level = 0;
     if (pressingTimerRef.current) clearInterval(pressingTimerRef.current);
     pressingTimerRef.current = setInterval(() => {
@@ -134,11 +137,13 @@ const App: React.FC = () => {
       if (level >= 80 && pressingTimerRef.current) {
         clearInterval(pressingTimerRef.current);
         pressingTimerRef.current = null;
+        updateState({ isPressing: false, isPressed: true });
       }
     }, 40);
   };
 
   const handleFiltration = () => {
+    if (!state.isPressed || state.isFiltered || state.isCleaning) return;
     updateState({ isCleaning: true });
     scheduleTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
   };
@@ -329,8 +334,8 @@ const App: React.FC = () => {
   const renderFiltration = () => (
     <div className="flex flex-col items-center gap-12 w-full animate-in fade-in duration-700">
       <div className="flex gap-4 z-20">
-        <button onClick={handlePressing} disabled={state.isPressed} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isPressed ? 'bg-stone-200' : 'bg-stone-900 text-white'}`}>
-          {state.isPressed ? 'ОТЖАТО ✓' : 'ОТЖАТЬ МЕЗГУ'}
+        <button onClick={handlePressing} disabled={state.isPressed || state.isPressing} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isPressed ? 'bg-stone-200' : 'bg-stone-900 text-white'}`}>
+          {state.isPressed ? 'ОТЖАТО ✓' : state.isPressing ? 'ИДЁТ ПРЕССОВАНИЕ...' : 'ОТЖАТЬ МЕЗГУ'}
         </button>
         {state.isPressed && <button onClick={handleFiltration} disabled={state.isFiltered || state.isCleaning} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isFiltered ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
           {state.isCleaning ? 'ФИЛЬТРАЦИЯ...' : 'ЗАПУСТИТЬ ФИЛЬТР-ПРЕСС'}
