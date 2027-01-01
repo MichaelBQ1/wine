@@ -3,12 +3,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Step, AppState, WineMode } from './types';
 import QualityPanel from './components/QualityPanel';
 import { GrapeIcon, InfoIcon, BookOpenIcon, XIcon, StarIcon, CheckIcon } from './components/Icons';
+import { getFermentationRate } from './simulation';
+import { evaluateQuality } from './quality';
 
 const ADVICE_MAP: Record<Step, string> = {
   [Step.MODE_SELECTION]: "Обычное вино ценится за выдержку в дубе, игристое — за мастерство управления давлением и осадком.",
   [Step.PREPARATION]: "Мойка удаляет полевую пыль. Дробилка должна разрушить ягоду, но не раздавить косточку, иначе вино будет горьким.",
-  [Step.FERMENTATION]: "Температура выше 28°C убивает ароматику. Если брожение слишком бурное, охладите резервуар.",
-  [Step.FILTRATION]: "Вино подается в резервуар сверху через фильтр-картон. Это насыщает его кислородом и удаляет муть.",
+  [Step.FERMENTATION]: "Слишком высокая температура может ухудшить ароматический профиль. Контролируйте температуру брожения.",
+  [Step.FILTRATION]: "Фильтрация снижает количество взвешенных частиц. Важно соблюдать санитарные требования и избегать лишнего контакта вина с кислородом.",
   [Step.TIRAGE]: "Для игристого используем бутылки с толстым стеклом. Вторичное брожение создаст давление 6 бар.",
   [Step.RIDDLING]: "Осадок должен сползти на пробку. Ежедневный поворот и наклон — ключ к прозрачности.",
   [Step.FREEZING]: "Заморозка горлышка фиксирует осадок в ледяной пробке. Это необходимо для чистого дегоржажа.",
@@ -21,6 +23,9 @@ const ADVICE_MAP: Record<Step, string> = {
 const INITIAL_STATE: AppState = {
   currentStep: Step.MODE_SELECTION,
   wineMode: null,
+  grapeSugar: 22,
+  grapeAcidity: 7,
+  grapeHealth: 90,
   isWashed: false,
   isWashing: false,
   isCrushed: false,
@@ -29,17 +34,18 @@ const INITIAL_STATE: AppState = {
   isFermenting: false,
   fermentationTemp: 22,
   fermentationProgress: 0,
-  fermentationTime: 0,
   fermentationStatus: 'active',
   isPressed: false,
+  isPressing: false,
   isFiltered: false,
   isCleaning: false,
   agingWeeks: 1,
   riddlingProgress: 0,
   isFrozen: false,
   isDisgorged: false,
+  isTirageBottled: false,
   isBottled: false,
-  isHermetic: true,
+  isHermetic: false,
   qualityLogs: [],
   finalScore: 100,
 };
@@ -51,6 +57,25 @@ const App: React.FC = () => {
   const [fillLevel, setFillLevel] = useState(0);
   const [isCrushing, setIsCrushing] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pressingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutRefs = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const scheduleTimeout = (callback: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+      timeoutRefs.current = timeoutRefs.current.filter(item => item !== timer);
+      callback();
+    }, delay);
+    timeoutRefs.current.push(timer);
+  };
+
+  const clearPendingTimers = () => {
+    timeoutRefs.current.forEach(clearTimeout);
+    timeoutRefs.current = [];
+    if (pressingTimerRef.current) clearInterval(pressingTimerRef.current);
+    pressingTimerRef.current = null;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
 
   const getStepList = () => {
     const base = [
@@ -65,6 +90,7 @@ const App: React.FC = () => {
         { id: Step.RIDDLING, label: 'Ремюаж' },
         { id: Step.FREEZING, label: 'Заморозка' },
         { id: Step.DISGORGEMENT, label: 'Дегоржаж' },
+        { id: Step.BOTTLING, label: 'Укупорка' },
         { id: Step.RESULTS, label: 'Итог' }
       ];
     }
@@ -83,6 +109,7 @@ const App: React.FC = () => {
   };
 
   const handleRestart = () => {
+    clearPendingTimers();
     setState(INITIAL_STATE);
     setShowAdvice(false);
     setFillLevel(0);
@@ -91,73 +118,90 @@ const App: React.FC = () => {
 
   const handleWash = () => {
     updateState({ isWashing: true });
-    setTimeout(() => updateState({ isWashing: false, isWashed: true }), 2000);
+    scheduleTimeout(() => updateState({ isWashing: false, isWashed: true }), 2000);
   };
 
   const handleCrush = () => {
     if (!state.isWashed) return;
     setIsCrushing(true);
     updateState({ isCrushed: true });
-    setTimeout(() => setIsCrushing(false), 2500);
+    scheduleTimeout(() => setIsCrushing(false), 2500);
   };
 
   const handlePressing = () => {
-    updateState({ isPressed: true });
+    if (state.isPressed || state.isPressing) return;
+    updateState({ isPressing: true });
     let level = 0;
-    const interval = setInterval(() => {
+    if (pressingTimerRef.current) clearInterval(pressingTimerRef.current);
+    pressingTimerRef.current = setInterval(() => {
       level += 2;
-      setFillLevel(level);
-      if (level >= 80) clearInterval(interval);
+      setFillLevel(Math.min(80, level));
+      if (level >= 80 && pressingTimerRef.current) {
+        clearInterval(pressingTimerRef.current);
+        pressingTimerRef.current = null;
+        updateState({ isPressing: false, isPressed: true });
+      }
     }, 40);
   };
 
   const handleFiltration = () => {
+    if (!state.isPressed || state.isFiltered || state.isCleaning) return;
     updateState({ isCleaning: true });
-    setTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
-  };
-
-  const addLog = (message: string, scorePenalty: number = 0) => {
-    setState(prev => ({
-      ...prev,
-      qualityLogs: [...prev.qualityLogs, message],
-      finalScore: Math.max(0, prev.finalScore - scorePenalty)
-    }));
+    scheduleTimeout(() => updateState({ isCleaning: false, isFiltered: true }), 3000);
   };
 
   useEffect(() => {
-    if (state.isFermenting && state.fermentationStatus === 'active') {
-      timerRef.current = setInterval(() => {
-        setState(prev => {
-          let speed = 1.0;
-          if (prev.fermentationTemp >= 20 && prev.fermentationTemp <= 25) speed = 2.0;
-          if (prev.fermentationTemp > 28) speed = 4.0;
-          const newProgress = prev.fermentationProgress + speed;
-          let newStatus = prev.fermentationStatus;
-          if (newProgress >= 140) newStatus = 'spoiled';
-          else if (newProgress >= 100) newStatus = 'done';
-          return { ...prev, fermentationProgress: newProgress, fermentationStatus: newStatus };
-        });
-      }, 500);
-    } else if (timerRef.current) clearInterval(timerRef.current);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [state.isFermenting]);
+    if (!state.isFermenting || state.fermentationStatus !== 'active') {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+      return;
+    }
+
+    timerRef.current = setInterval(() => {
+      setState(prev => {
+        if (prev.fermentationStatus !== 'active') return prev;
+        const fermentationRate = getFermentationRate(prev.fermentationTemp, prev.grapeSugar);
+        const newProgress = Math.min(100, prev.fermentationProgress + fermentationRate);
+        return {
+          ...prev,
+          fermentationProgress: newProgress,
+          fermentationStatus: newProgress >= 100 ? 'done' : 'active'
+        };
+      });
+    }, 500);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+    };
+  }, [state.isFermenting, state.fermentationStatus]);
+
+  useEffect(() => () => clearPendingTimers(), []);
 
   const nextStep = () => {
     const currentIndex = steps.findIndex(s => s.id === state.currentStep);
+    const readyToAdvance: Record<Step, boolean> = {
+      [Step.MODE_SELECTION]: Boolean(state.wineMode),
+      [Step.PREPARATION]: state.isWashed && state.isCrushed && state.isYeastAdded,
+      [Step.FERMENTATION]: state.fermentationStatus === 'done',
+      [Step.FILTRATION]: state.isPressed && state.isFiltered,
+      [Step.TIRAGE]: state.isTirageBottled,
+      [Step.RIDDLING]: state.riddlingProgress >= 100,
+      [Step.FREEZING]: state.isFrozen,
+      [Step.DISGORGEMENT]: state.isDisgorged,
+      [Step.AGING]: true,
+      [Step.BOTTLING]: state.isBottled,
+      [Step.RESULTS]: false,
+    };
+    if (!readyToAdvance[state.currentStep]) return;
     if (currentIndex < steps.length - 1) {
-      const cur = state.currentStep;
-      if (cur === Step.PREPARATION) {
-        if (!state.isWashed) addLog("Сырье не мыто: привкус пыли и риск заражения", 20);
-        if (state.crushGranularity > 80) addLog("Сильное дробление: горечь косточки во вкусе", 15);
-        if (!state.isYeastAdded) addLog("Брожение на 'дикарях': нечистый аромат", 25);
+      const next = steps[currentIndex + 1].id;
+      if (next === Step.RESULTS) {
+        const audit = evaluateQuality(state);
+        setState(prev => ({ ...prev, currentStep: next, ...audit }));
+      } else {
+        updateState({ currentStep: next });
       }
-      if (cur === Step.FERMENTATION) {
-        if (state.fermentationTemp > 28) addLog("Температурный стресс: потеря ароматики", 15);
-        if (state.fermentationStatus === 'spoiled') addLog("Уксусное скисание: продукт испорчен", 60);
-      }
-      if (cur === Step.FREEZING && !state.isFrozen) addLog("Дегоржаж без заморозки: огромные потери и муть", 40);
-      if (cur === Step.BOTTLING && !state.isHermetic) addLog("Окисление: вино превратится в уксус через месяц", 50);
-      updateState({ currentStep: steps[currentIndex + 1].id });
       setShowAdvice(false);
       setFillLevel(0);
     }
@@ -216,10 +260,27 @@ const App: React.FC = () => {
         </button>
       </div>
 
+      <div className="w-full bg-white p-8 rounded-[40px] shadow-sm border space-y-5">
+        <h3 className="text-sm font-black uppercase text-stone-800">Параметры партии винограда</h3>
+        <p className="text-xs text-stone-500">Учебные условные показатели. Настройте их до начала обработки.</p>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-sugar">Сахаристость</label><span>{state.grapeSugar} °Brix</span></div>
+          <input id="grape-sugar" type="range" disabled={state.isCrushed} min="16" max="28" value={state.grapeSugar} onChange={(e) => updateState({ grapeSugar: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-acidity">Титруемая кислотность</label><span>{state.grapeAcidity} г/л</span></div>
+          <input id="grape-acidity" type="range" disabled={state.isCrushed} min="3" max="11" value={state.grapeAcidity} onChange={(e) => updateState({ grapeAcidity: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs font-bold text-stone-500"><label htmlFor="grape-health">Состояние ягод</label><span>{state.grapeHealth}%</span></div>
+          <input id="grape-health" type="range" disabled={state.isCrushed} min="40" max="100" value={state.grapeHealth} onChange={(e) => updateState({ grapeHealth: Number(e.target.value) })} className="w-full accent-rose-900" />
+        </div>
+      </div>
+
       <div className="flex flex-col items-center relative">
         <div className={`w-80 h-48 bg-stone-300 rounded-t-3xl border-4 border-stone-400 relative overflow-hidden flex flex-col items-center justify-center ${isCrushing ? 'crush-anim' : ''}`}>
            {state.isWashing && <div className="absolute inset-0 z-10 flex justify-center pointer-events-none">
-             {[...Array(24)].map((_,i)=>(<div key={i} className="water-drop" style={{left:`${Math.random()*100}%`, animationDelay:`${Math.random()*0.4}s`}}></div>))}
+             {[...Array(24)].map((_,i)=>(<div key={i} className="water-drop" style={{left:`${(i * 37) % 100}%`, animationDelay:`${(i % 5) * 0.08}s`}}></div>))}
            </div>}
            <div className="grid grid-cols-5 gap-2 p-6 z-0">
              {!state.isCrushed && [...Array(10)].map((_,i)=>(<div key={i} className="w-8 h-10 bg-rose-900 rounded-full shadow-lg transition-transform duration-1000"></div>))}
@@ -257,8 +318,8 @@ const App: React.FC = () => {
   const renderFiltration = () => (
     <div className="flex flex-col items-center gap-12 w-full animate-in fade-in duration-700">
       <div className="flex gap-4 z-20">
-        <button onClick={handlePressing} disabled={state.isPressed} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isPressed ? 'bg-stone-200' : 'bg-stone-900 text-white'}`}>
-          {state.isPressed ? 'ОТЖАТО ✓' : 'ОТЖАТЬ МЕЗГУ'}
+        <button onClick={handlePressing} disabled={state.isPressed || state.isPressing} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isPressed ? 'bg-stone-200' : 'bg-stone-900 text-white'}`}>
+          {state.isPressed ? 'ОТЖАТО ✓' : state.isPressing ? 'ИДЁТ ПРЕССОВАНИЕ...' : 'ОТЖАТЬ МЕЗГУ'}
         </button>
         {state.isPressed && <button onClick={handleFiltration} disabled={state.isFiltered || state.isCleaning} className={`px-10 py-5 rounded-3xl font-black shadow-xl transition-all ${state.isFiltered ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
           {state.isCleaning ? 'ФИЛЬТРАЦИЯ...' : 'ЗАПУСТИТЬ ФИЛЬТР-ПРЕСС'}
@@ -277,7 +338,7 @@ const App: React.FC = () => {
           <div className={`w-24 h-24 bg-stone-100 border-4 border-stone-400 rounded-2xl flex flex-col items-center justify-center shadow-lg relative ${state.isCleaning ? 'animate-pulse' : ''}`}>
              <div className="grid grid-cols-4 grid-rows-4 gap-1 opacity-20"><div className="w-2 h-2 bg-stone-900 rounded-full"></div></div>
              <div className="absolute -bottom-4 text-[8px] font-black text-stone-400 uppercase">ФИЛЬТР-КАРТОН</div>
-             {state.isCleaning && [...Array(12)].map((_,i)=>(<div key={i} className="filter-particle" style={{left:`${Math.random()*100}%`, animationDelay:`${Math.random()}s`}}></div>))}
+             {state.isCleaning && [...Array(12)].map((_,i)=>(<div key={i} className="filter-particle" style={{left:`${(i * 29) % 100}%`, animationDelay:`${(i % 4) * 0.2}s`}}></div>))}
           </div>
           <Pipe horizontal active={state.isCleaning || (state.isPressed && !state.isCleaning && fillLevel > 0)} className="w-32" />
           <Pipe active={state.isCleaning || (state.isPressed && !state.isCleaning && fillLevel > 0)} className="h-12" />
@@ -395,7 +456,7 @@ const App: React.FC = () => {
       </div>
       <div className="flex items-center justify-between w-full bg-white p-8 rounded-[40px] border-2 shadow-xl">
         <span className="font-black text-stone-900 uppercase tracking-tight text-xl">ГЕРМЕТИЧНОСТЬ</span>
-        <button onClick={()=>updateState({isHermetic:!state.isHermetic})} className={`w-24 h-12 rounded-full transition-colors relative shadow-inner ${state.isHermetic ? 'bg-stone-950' : 'bg-stone-200'}`}>
+        <button type="button" aria-label="Переключить герметичность" aria-pressed={state.isHermetic} onClick={()=>updateState({isHermetic:!state.isHermetic})} className={`w-24 h-12 rounded-full transition-colors relative shadow-inner ${state.isHermetic ? 'bg-stone-950' : 'bg-stone-200'}`}>
           <div className={`absolute top-1 w-10 h-10 rounded-full bg-white shadow-lg transition-all ${state.isHermetic ? 'left-13' : 'left-1'}`} />
         </button>
       </div>
@@ -509,10 +570,10 @@ const App: React.FC = () => {
           <nav className="hidden xl:flex items-center gap-2 bg-stone-50 p-2 rounded-[32px] border border-stone-200 overflow-x-auto max-w-[50%]">
             {steps.map((s, idx) => (
               <React.Fragment key={s.id}>
-                <div onClick={() => (s.id !== Step.RESULTS && state.wineMode) && updateState({ currentStep: s.id })} className={`flex flex-col items-center px-5 py-3 rounded-2xl cursor-pointer ${state.currentStep === s.id ? 'bg-white shadow-md' : 'opacity-40 hover:opacity-100'}`}>
+                <button type="button" disabled={idx > steps.findIndex(item => item.id === state.currentStep) || s.id === Step.RESULTS} onClick={() => updateState({ currentStep: s.id })} className={`flex flex-col items-center px-5 py-3 rounded-2xl disabled:cursor-not-allowed ${state.currentStep === s.id ? 'bg-white shadow-md' : 'opacity-40 hover:opacity-100'}`}>
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black ${state.currentStep === s.id ? 'bg-rose-950 text-white' : 'bg-stone-200 text-stone-500'}`}>{idx + 1}</div>
                   <span className={`text-[10px] mt-2 font-black uppercase ${state.currentStep === s.id ? 'text-stone-900' : 'text-stone-400'}`}>{s.label}</span>
-                </div>
+                </button>
                 {idx < steps.length - 1 && <div className="w-4 h-[2px] bg-stone-200 mx-1" />}
               </React.Fragment>
             ))}
@@ -531,13 +592,22 @@ const App: React.FC = () => {
                 <button onClick={() => updateState({ isFermenting: true })} disabled={state.isFermenting} className={`w-full py-6 rounded-3xl font-black text-xl shadow-lg mb-8 transition-all ${state.isFermenting ? 'bg-green-100 text-green-700' : 'bg-stone-900 text-white'}`}>
                   {state.isFermenting ? (state.fermentationStatus === 'done' ? 'БРОЖЕНИЕ ЗАВЕРШЕНО' : 'АКТИВНОЕ БРОЖЕНИЕ...') : 'СТАРТ ФЕРМЕНТАЦИИ'}
                 </button>
+                <div className="mb-8 rounded-3xl bg-white p-6 border border-stone-200 shadow-sm">
+                  <div className="flex justify-between items-center mb-3">
+                    <label htmlFor="fermentation-temperature" className="text-xs font-black uppercase text-stone-500">Температура брожения</label>
+                    <span className="text-xl font-black text-stone-900">{state.fermentationTemp}°C</span>
+                  </div>
+                  <input id="fermentation-temperature" type="range" min="15" max="32" step="1" value={state.fermentationTemp} disabled={state.isFermenting} onChange={(e) => updateState({ fermentationTemp: Number(e.target.value) })} className="w-full accent-rose-900 disabled:opacity-50" />
+                  <div className="flex justify-between text-[10px] text-stone-400 font-bold mt-2"><span>15°C</span><span>32°C</span></div>
+                  <p className="text-xs text-stone-500 mt-3">Настройте температуру до запуска. В учебной модели она меняет условную скорость брожения и ароматический профиль.</p>
+                </div>
                 <div className="w-full bg-stone-200 h-8 rounded-full overflow-hidden mb-12 shadow-inner border-2 border-stone-100">
-                    <div className={`h-full transition-all duration-500 ${state.fermentationStatus === 'spoiled' ? 'bg-red-700' : 'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
+                    <div className={`h-full transition-all duration-500 ${'bg-rose-800'}`} style={{ width: `${Math.min(100, state.fermentationProgress)}%` }}></div>
                 </div>
                 <div className="relative w-64 h-80 bg-stone-100 rounded-t-xl rounded-b-[64px] border-8 border-stone-200 overflow-hidden shadow-2xl mx-auto">
-                  <div className={`absolute bottom-0 w-[110%] -left-[5%] transition-all duration-700 liquid-wave ${state.fermentationStatus === 'spoiled' ? 'bg-stone-900' : 'bg-gradient-to-t from-rose-950 via-rose-900 to-rose-800'}`} style={{ height: `${65 + (Math.min(100, state.fermentationProgress) * 0.15)}%` }}>
+                  <div className={`absolute bottom-0 w-[110%] -left-[5%] transition-all duration-700 liquid-wave ${'bg-gradient-to-t from-rose-950 via-rose-900 to-rose-800'}`} style={{ height: `${65 + (Math.min(100, state.fermentationProgress) * 0.15)}%` }}>
                     {state.isFermenting && state.fermentationStatus === 'active' && [...Array(30)].map((_, i) => (
-                      <div key={i} className="bubble" style={{ left: `${Math.random() * 95}%`, bottom: '0px', width: `${Math.random() * 8 + 3}px`, height: `${Math.random() * 8 + 3}px`, animationDelay: `${Math.random() * 3}s` }} />
+                      <div key={i} className="bubble" style={{ left: `${(i * 31) % 95}%`, bottom: '0px', width: `${3 + (i % 4) * 1.5}px`, height: `${3 + (i % 4) * 1.5}px`, animationDelay: `${(i % 10) * 0.3}s` }} />
                     ))}
                   </div>
                 </div>
@@ -548,20 +618,20 @@ const App: React.FC = () => {
             {state.currentStep === Step.FILTRATION && renderFiltration()}
             {state.currentStep === Step.TIRAGE && (
                <div className="w-full max-w-xl flex flex-col items-center gap-12 animate-in fade-in">
-                  <button onClick={() => updateState({ isBottled: true })} disabled={state.isBottled} className={`w-full py-6 rounded-[40px] font-black text-2xl shadow-xl transition-all ${state.isBottled ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
-                    {state.isBottled ? 'ТИРАЖ ВЫПОЛНЕН ✓' : 'РАЗЛИТЬ ТИРАЖНУЮ СМЕСЬ'}
+                  <button onClick={() => updateState({ isTirageBottled: true })} disabled={state.isTirageBottled} className={`w-full py-6 rounded-[40px] font-black text-2xl shadow-xl transition-all ${state.isTirageBottled ? 'bg-green-600 text-white' : 'bg-stone-900 text-white'}`}>
+                    {state.isTirageBottled ? 'ТИРАЖ ВЫПОЛНЕН ✓' : 'РАЗЛИТЬ ТИРАЖНУЮ СМЕСЬ'}
                   </button>
                   <div className="flex gap-6 items-end h-80">
                      {[...Array(3)].map((_, i) => (
                         <div key={i} className="relative w-20 h-72 bg-stone-50 border-2 border-stone-200 rounded-t-[45px] rounded-b-xl shadow-xl overflow-hidden flex flex-col justify-end">
-                           <div className={`w-full transition-all duration-[2000ms] ${state.isBottled ? 'h-[85%] bg-rose-900/90' : 'h-0'}`}>
+                           <div className={`w-full transition-all duration-[2000ms] ${state.isTirageBottled ? 'h-[85%] bg-rose-900/90' : 'h-0'}`}>
                               <div className="bubble w-1.5 h-1.5 bg-white/20" style={{ left: '40%', bottom: '20px' }}></div>
                            </div>
-                           {state.isBottled && <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-stone-700 rounded-t-sm"></div>}
+                           {state.isTirageBottled && <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-stone-700 rounded-t-sm"></div>}
                         </div>
                      ))}
                   </div>
-                  {state.isBottled && <button onClick={nextStep} className="bg-amber-600 text-white px-20 py-6 rounded-full font-black text-3xl shadow-2xl animate-bounce">К РЕМЮАЖУ →</button>}
+                  {state.isTirageBottled && <button onClick={nextStep} className="bg-amber-600 text-white px-20 py-6 rounded-full font-black text-3xl shadow-2xl animate-bounce">К РЕМЮАЖУ →</button>}
                   {renderAdvice()}
                </div>
             )}
@@ -597,7 +667,7 @@ const App: React.FC = () => {
 
       <footer className="bg-white border-t border-stone-200 p-8 flex justify-between items-center z-10">
         <p className="text-stone-400 text-[10px] font-black uppercase tracking-widest">VINUM ENGINEER v5.0</p>
-        <p className="text-stone-800 text-[10px] font-black uppercase border-b-2 border-rose-900/20">УЧЕБНО-ИНЖЕНЕРНАЯ МОДЕЛЬ • НЕ ЯВЛЯЕТСЯ ПРОПАГАНДОЙ</p>
+        <p className="text-stone-800 text-[10px] font-black uppercase border-b-2 border-rose-900/20">УЧЕБНАЯ МОДЕЛЬ • НЕ ЗАМЕНЯЕТ ПРОИЗВОДСТВЕННЫЙ РЕГЛАМЕНТ</p>
       </footer>
     </div>
   );

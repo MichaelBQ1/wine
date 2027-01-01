@@ -24,6 +24,9 @@ export interface AppState {
   currentStep: Step;
   wineMode: WineMode | null;
   // Step 1
+  grapeSugar: number;
+  grapeAcidity: number;
+  grapeHealth: number;
   isWashed: boolean;
   isWashing: boolean;
   isCrushed: boolean;
@@ -33,10 +36,10 @@ export interface AppState {
   isFermenting: boolean;
   fermentationTemp: number;
   fermentationProgress: number; 
-  fermentationTime: number;
-  fermentationStatus: 'active' | 'done' | 'spoiled';
+  fermentationStatus: 'active' | 'done';
   // Step 3
   isPressed: boolean;
+  isPressing: boolean;
   isFiltered: boolean;
   isCleaning: boolean;
   // Step 4+
@@ -44,6 +47,7 @@ export interface AppState {
   riddlingProgress: number;
   isFrozen: boolean; // For sparkling
   isDisgorged: boolean; // For sparkling
+  isTirageBottled: boolean;
   isBottled: boolean;
   isHermetic: boolean;
   // Quality Tracking
