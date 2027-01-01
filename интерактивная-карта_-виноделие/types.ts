@@ -24,6 +24,9 @@ export interface AppState {
   currentStep: Step;
   wineMode: WineMode | null;
   // Step 1
+  grapeSugar: number;
+  grapeAcidity: number;
+  grapeHealth: number;
   isWashed: boolean;
   isWashing: boolean;
   isCrushed: boolean;
