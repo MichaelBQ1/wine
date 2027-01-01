@@ -47,6 +47,7 @@ export interface AppState {
   riddlingProgress: number;
   isFrozen: boolean; // For sparkling
   isDisgorged: boolean; // For sparkling
+  isTirageBottled: boolean;
   isBottled: boolean;
   isHermetic: boolean;
   // Quality Tracking
