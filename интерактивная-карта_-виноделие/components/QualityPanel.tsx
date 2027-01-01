@@ -11,14 +11,13 @@ interface QualityPanelProps {
 
 const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, onRestart }) => {
   const getTasteAroma = () => {
-    if (state.fermentationStatus === 'spoiled') return "Критический дефект: резкий запах уксуса и окисления.";
     if (state.currentStep === Step.PREPARATION) return state.isCrushed ? "Аромат свежераздавленных ягод, косточки." : "Сырье еще не обработано.";
     if (state.wineMode === WineMode.SPARKLING) {
         if (state.isDisgorged) return "Букет высокого класса: цветочные ноты, бриошь, тонкий перляж.";
         if (state.isFrozen) return "Стабилизированная база, готовность к очистке от осадка.";
         if (state.isBottled) return "Тона вторичного брожения, нарастающее давление CO2.";
     }
-    if (state.fermentationTemp > 30) return "Тяжелый аромат вареных фруктов, избыточная спиртуозность.";
+    if (state.fermentationTemp > 28) return "Повышенная температура: модель отмечает риск потери части летучих ароматических веществ.";
     if (state.isFiltered && state.agingWeeks >= 4) return "Благородный профиль: ваниль, шоколад, мягкие танины дуба.";
     if (state.isFiltered) return "Чистый сортовой аромат, высокая свежесть и кислотность.";
     return "Стадия формирования органолептического профиля.";
@@ -44,7 +43,7 @@ const QualityPanel: React.FC<QualityPanelProps> = ({ state, onOpenDictionary, on
           <div className="flex items-center justify-between text-[11px] text-stone-400 uppercase font-black mb-3"><span>ТЕРМОСТАТ</span><ThermometerIcon className="w-5 h-5" /></div>
           <div className={`text-5xl font-black tracking-tighter ${state.fermentationTemp > 30 ? 'text-red-600 animate-pulse' : 'text-stone-950'}`}>{state.fermentationTemp}°C</div>
           <div className="mt-3 p-4 bg-stone-50 rounded-2xl border text-[10px] font-black text-stone-500 uppercase leading-relaxed">
-              {state.fermentationTemp < 18 ? "РИСК ОСТАНОВКИ БРОЖЕНИЯ" : state.fermentationTemp > 30 ? "КРИТИЧЕСКИЙ ПЕРЕГРЕВ СУСЛА" : "ОПТИМАЛЬНАЯ ТЕМПЕРАТУРА"}
+              {state.fermentationTemp < 18 ? "НИЗКАЯ ТЕМПЕРАТУРА: БРОЖЕНИЕ МОЖЕТ ЗАМЕДЛИТЬСЯ" : state.fermentationTemp > 28 ? "ВЫСОКАЯ ТЕМПЕРАТУРА: РИСК ПОТЕРИ АРОМАТИКИ" : "РАБОЧИЙ ДИАПАЗОН УЧЕБНОЙ МОДЕЛИ"}
           </div>
         </div>
 
