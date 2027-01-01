@@ -8,7 +8,7 @@ const ADVICE_MAP: Record<Step, string> = {
   [Step.MODE_SELECTION]: "Обычное вино ценится за выдержку в дубе, игристое — за мастерство управления давлением и осадком.",
   [Step.PREPARATION]: "Мойка удаляет полевую пыль. Дробилка должна разрушить ягоду, но не раздавить косточку, иначе вино будет горьким.",
   [Step.FERMENTATION]: "Слишком высокая температура может ухудшить ароматический профиль. Контролируйте температуру брожения.",
-  [Step.FILTRATION]: "Фильтрация снижает количество взвешенных частиц. Важно контролировать контакт вина с кислородом.",
+  [Step.FILTRATION]: "Фильтрация снижает количество взвешенных частиц. Важно соблюдать санитарные требования и избегать лишнего контакта вина с кислородом.",
   [Step.TIRAGE]: "Для игристого используем бутылки с толстым стеклом. Вторичное брожение создаст давление 6 бар.",
   [Step.RIDDLING]: "Осадок должен сползти на пробку. Ежедневный поворот и наклон — ключ к прозрачности.",
   [Step.FREEZING]: "Заморозка горлышка фиксирует осадок в ледяной пробке. Это необходимо для чистого дегоржажа.",
@@ -182,6 +182,20 @@ const App: React.FC = () => {
 
   const nextStep = () => {
     const currentIndex = steps.findIndex(s => s.id === state.currentStep);
+    const readyToAdvance: Record<Step, boolean> = {
+      [Step.MODE_SELECTION]: Boolean(state.wineMode),
+      [Step.PREPARATION]: state.isWashed && state.isCrushed && state.isYeastAdded,
+      [Step.FERMENTATION]: state.fermentationStatus === 'done',
+      [Step.FILTRATION]: state.isPressed && state.isFiltered,
+      [Step.TIRAGE]: state.isBottled,
+      [Step.RIDDLING]: state.riddlingProgress >= 100,
+      [Step.FREEZING]: state.isFrozen,
+      [Step.DISGORGEMENT]: state.isDisgorged,
+      [Step.AGING]: true,
+      [Step.BOTTLING]: state.isBottled,
+      [Step.RESULTS]: false,
+    };
+    if (!readyToAdvance[state.currentStep]) return;
     if (currentIndex < steps.length - 1) {
       const cur = state.currentStep;
       if (cur === Step.PREPARATION) {
@@ -198,7 +212,7 @@ const App: React.FC = () => {
         if (state.fermentationStatus === 'spoiled') addLog("Уксусное скисание: продукт испорчен", 60);
       }
       if (cur === Step.FREEZING && !state.isFrozen) addLog("Дегоржаж без заморозки: огромные потери и муть", 40);
-      if (cur === Step.BOTTLING && !state.isHermetic) addLog("Окисление: вино превратится в уксус через месяц", 50);
+      if (cur === Step.BOTTLING && !state.isHermetic) addLog("Негерметичная укупорка повышает риск окисления и микробиологической порчи", 30);
       updateState({ currentStep: steps[currentIndex + 1].id });
       setShowAdvice(false);
       setFillLevel(0);
@@ -278,7 +292,7 @@ const App: React.FC = () => {
       <div className="flex flex-col items-center relative">
         <div className={`w-80 h-48 bg-stone-300 rounded-t-3xl border-4 border-stone-400 relative overflow-hidden flex flex-col items-center justify-center ${isCrushing ? 'crush-anim' : ''}`}>
            {state.isWashing && <div className="absolute inset-0 z-10 flex justify-center pointer-events-none">
-             {[...Array(24)].map((_,i)=>(<div key={i} className="water-drop" style={{left:`${Math.random()*100}%`, animationDelay:`${Math.random()*0.4}s`}}></div>))}
+             {[...Array(24)].map((_,i)=>(<div key={i} className="water-drop" style={{left:`${(i * 37) % 100}%`, animationDelay:`${(i % 5) * 0.08}s`}}></div>))}
            </div>}
            <div className="grid grid-cols-5 gap-2 p-6 z-0">
              {!state.isCrushed && [...Array(10)].map((_,i)=>(<div key={i} className="w-8 h-10 bg-rose-900 rounded-full shadow-lg transition-transform duration-1000"></div>))}
@@ -336,7 +350,7 @@ const App: React.FC = () => {
           <div className={`w-24 h-24 bg-stone-100 border-4 border-stone-400 rounded-2xl flex flex-col items-center justify-center shadow-lg relative ${state.isCleaning ? 'animate-pulse' : ''}`}>
              <div className="grid grid-cols-4 grid-rows-4 gap-1 opacity-20"><div className="w-2 h-2 bg-stone-900 rounded-full"></div></div>
              <div className="absolute -bottom-4 text-[8px] font-black text-stone-400 uppercase">ФИЛЬТР-КАРТОН</div>
-             {state.isCleaning && [...Array(12)].map((_,i)=>(<div key={i} className="filter-particle" style={{left:`${Math.random()*100}%`, animationDelay:`${Math.random()}s`}}></div>))}
+             {state.isCleaning && [...Array(12)].map((_,i)=>(<div key={i} className="filter-particle" style={{left:`${(i * 29) % 100}%`, animationDelay:`${(i % 4) * 0.2}s`}}></div>))}
           </div>
           <Pipe horizontal active={state.isCleaning || (state.isPressed && !state.isCleaning && fillLevel > 0)} className="w-32" />
           <Pipe active={state.isCleaning || (state.isPressed && !state.isCleaning && fillLevel > 0)} className="h-12" />
@@ -605,7 +619,7 @@ const App: React.FC = () => {
                 <div className="relative w-64 h-80 bg-stone-100 rounded-t-xl rounded-b-[64px] border-8 border-stone-200 overflow-hidden shadow-2xl mx-auto">
                   <div className={`absolute bottom-0 w-[110%] -left-[5%] transition-all duration-700 liquid-wave ${state.fermentationStatus === 'spoiled' ? 'bg-stone-900' : 'bg-gradient-to-t from-rose-950 via-rose-900 to-rose-800'}`} style={{ height: `${65 + (Math.min(100, state.fermentationProgress) * 0.15)}%` }}>
                     {state.isFermenting && state.fermentationStatus === 'active' && [...Array(30)].map((_, i) => (
-                      <div key={i} className="bubble" style={{ left: `${Math.random() * 95}%`, bottom: '0px', width: `${Math.random() * 8 + 3}px`, height: `${Math.random() * 8 + 3}px`, animationDelay: `${Math.random() * 3}s` }} />
+                      <div key={i} className="bubble" style={{ left: `${(i * 31) % 95}%`, bottom: '0px', width: `${3 + (i % 4) * 1.5}px`, height: `${3 + (i % 4) * 1.5}px`, animationDelay: `${(i % 10) * 0.3}s` }} />
                     ))}
                   </div>
                 </div>
@@ -665,7 +679,7 @@ const App: React.FC = () => {
 
       <footer className="bg-white border-t border-stone-200 p-8 flex justify-between items-center z-10">
         <p className="text-stone-400 text-[10px] font-black uppercase tracking-widest">VINUM ENGINEER v5.0</p>
-        <p className="text-stone-800 text-[10px] font-black uppercase border-b-2 border-rose-900/20">УЧЕБНО-ИНЖЕНЕРНАЯ МОДЕЛЬ • НЕ ЯВЛЯЕТСЯ ПРОПАГАНДОЙ</p>
+        <p className="text-stone-800 text-[10px] font-black uppercase border-b-2 border-rose-900/20">УЧЕБНАЯ МОДЕЛЬ • НЕ ЗАМЕНЯЕТ ПРОИЗВОДСТВЕННЫЙ РЕГЛАМЕНТ</p>
       </footer>
     </div>
   );
